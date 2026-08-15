@@ -22,6 +22,14 @@ export type FormItem = {
   value?: unknown
   default?: unknown
   options?: string[]
+  /**
+   * Whether `options` are suggestions rather than the set of permitted values.
+   *
+   * Set for schemas that declare `examples` (non-normative sample values) as
+   * opposed to `enum` (a constraint). The input then offers the options while
+   * still accepting a value that is not among them.
+   */
+  creatable?: boolean
   title: string
   icon?: string
   children?: FormTree

@@ -38,6 +38,42 @@ function editorDisplayFromContent(
   return result
 }
 
+/**
+ * `examples` is standard JSON Schema but is not yet part of
+ * `Draft07DefinitionProperty` in @nuxt/content, so it is declared here.
+ */
+type SchemaPropertyWithExamples = Draft07DefinitionProperty & { examples?: unknown[] }
+
+/**
+ * Applies a schema's selectable values onto a form item.
+ *
+ * JSON Schema separates the two things a list of values can mean, and so do we:
+ *
+ * - `enum`     — a constraint. The value MUST be one of these, so the input
+ *                stays a plain select.
+ * - `examples` — non-normative sample values. They are offered as suggestions
+ *                while any other value remains valid, so the input becomes a
+ *                combobox the editor can also type into.
+ *
+ * This lets a schema propose the values already used elsewhere in a collection
+ * (authors, genres, publishers…) without freezing the list: picking an existing
+ * one is a click, and introducing a new one is just typing it.
+ */
+function applyOptionsFromSchema(item: FormItem, def: Draft07DefinitionProperty, editor?: EditorOptions): void {
+  const examples = (def as SchemaPropertyWithExamples).examples
+
+  if (def.enum && Array.isArray(def.enum) && def.enum.length > 0) {
+    item.options = def.enum as string[]
+  }
+  else if (Array.isArray(examples) && examples.length > 0) {
+    item.options = examples.map(String)
+    item.creatable = true
+  }
+  else if (editor?.iconLibraries && Array.isArray(editor.iconLibraries)) {
+    item.options = editor.iconLibraries as string[]
+  }
+}
+
 export const buildFormTreeFromSchema = (treeKey: string, schema: Draft07): FormTree => {
   if (!schema || !schema.definitions || !schema.definitions[treeKey]) {
     return {}
@@ -118,9 +154,7 @@ export const buildFormTreeFromSchema = (treeKey: string, schema: Draft07): FormT
           ...editorDisplayFromContent(def.$content),
         }
 
-        if (def.enum && Array.isArray(def.enum) && def.enum.length > 0) {
-          item.options = def.enum as string[]
-        }
+        applyOptionsFromSchema(item, def)
 
         return item
       }
@@ -147,12 +181,7 @@ export const buildFormTreeFromSchema = (treeKey: string, schema: Draft07): FormT
         ...editorDisplayFromContent(def.$content),
       }
 
-      if (def.enum && Array.isArray(def.enum) && def.enum.length > 0) {
-        item.options = def.enum as string[]
-      }
-      else if (editor?.iconLibraries && Array.isArray(editor.iconLibraries)) {
-        item.options = editor.iconLibraries
-      }
+      applyOptionsFromSchema(item, def, editor)
 
       return item
     }
@@ -172,13 +201,7 @@ export const buildFormTreeFromSchema = (treeKey: string, schema: Draft07): FormT
       item.arrayItemForm = buildFormTreeItem(def.items, `#${itemKey}/items`)!
     }
 
-    if (def.enum && Array.isArray(def.enum) && def.enum.length > 0) {
-      item.options = def.enum as string[]
-    }
-    // Pass iconLibraries from editor options for icon inputs
-    else if (editor?.iconLibraries && Array.isArray(editor.iconLibraries)) {
-      item.options = editor.iconLibraries as string[]
-    }
+    applyOptionsFromSchema(item, def, editor)
 
     return item
   }

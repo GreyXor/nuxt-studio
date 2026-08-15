@@ -16,6 +16,10 @@ const isMediaPickerOpen = ref(false)
 
 const hasOptions = computed(() => props.formItem?.options && props.formItem.options.length > 0)
 
+// `enum` constrains the value, so those options stay a plain select. `examples`
+// only suggests, so the editor gets a combobox they can also type into.
+const isCreatable = computed(() => hasOptions.value && props.formItem?.creatable === true)
+
 const selectItems = computed(() => {
   if (!props.formItem?.options) return []
   return props.formItem.options
@@ -25,6 +29,10 @@ const selectItems = computed(() => {
       value: option,
     }))
 })
+
+// In autocomplete mode the model is the raw text, so the suggestions are plain
+// strings rather than { label, value } pairs.
+const suggestionItems = computed(() => props.formItem?.options?.filter(option => option !== '') ?? [])
 
 // Keywords that suggest the field expects a media/image path
 const imageKeywords = ['image', 'img', 'src', 'cover', 'thumbnail', 'avatar', 'photo', 'picture', 'banner', 'logo', 'poster']
@@ -80,9 +88,21 @@ function handleMediaCancel() {
 </script>
 
 <template>
+  <!-- Suggested values: pick one, or type a value of your own -->
+  <UInputMenu
+    v-if="isCreatable"
+    v-model="(model as string)"
+    mode="autocomplete"
+    :items="suggestionItems"
+    :placeholder="$t('studio.form.text.placeholder')"
+    :content="{ hideWhenEmpty: true }"
+    size="xs"
+    class="w-full"
+  />
+
   <!-- Select for options -->
   <USelect
-    v-if="hasOptions"
+    v-else-if="hasOptions"
     v-model="(model as string)"
     :items="selectItems"
     :placeholder="$t('studio.form.text.selectPlaceholder')"

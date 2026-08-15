@@ -7,6 +7,7 @@ import { withQuery, withoutTrailingSlash } from 'ufo'
 import { generateOAuthState, validateOAuthState } from '../../utils/auth'
 import { setInternalStudioUserSession } from '../../utils/session'
 import { mergeConfig } from '../../utils/object'
+import { hasGitLabRepositoryWriteAccess } from '../../utils/repository-access'
 
 export interface OAuthGitLabConfig {
   /**
@@ -24,6 +25,19 @@ export interface OAuthGitLabConfig {
    * @default NUXT_STUDIO_AUTH_GITLAB_MODERATORS
    */
   moderators?: string
+  /**
+   * Only allow sign-in for users who can push to the configured repository.
+   *
+   * OAuth authenticates ("who are you") but does not authorize ("may you edit
+   * this project"), so without this any GitLab account could sign in. The check
+   * asks GitLab for the user's effective role on the repository and requires
+   * Developer or above.
+   *
+   * Set to `false` for a deliberately open Studio.
+   *
+   * @default true
+   */
+  requireRepositoryAccess?: boolean
   /**
    * GitLab OAuth Scope
    * @default []
@@ -202,6 +216,28 @@ export default eventHandler(async (event: H3Event) => {
       statusCode: 403,
       message: 'You are not authorized to access the studio',
     })
+  }
+
+  /**
+   * OAuth proves identity, not entitlement: on its own it lets *any* GitLab
+   * account sign in to this Studio. Ask GitLab whether the user may actually
+   * push to the repository Studio publishes to — before a session exists, so a
+   * refusal leaves nothing behind.
+   */
+  if (studioConfig?.auth?.gitlab?.requireRepositoryAccess !== false) {
+    const allowed = await hasGitLabRepositoryWriteAccess({
+      apiUrl: config.apiURL as string,
+      owner: studioConfig.repository.owner as string,
+      repo: studioConfig.repository.repo as string,
+      accessToken,
+    })
+
+    if (!allowed) {
+      throw createError({
+        statusCode: 403,
+        message: 'You do not have write access to this repository',
+      })
+    }
   }
 
   await setInternalStudioUserSession(event, {
